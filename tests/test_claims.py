@@ -183,3 +183,20 @@ def test_kosten_der_drei_netze():
     assert (rows[7]["enum"], rows[7]["saltelli"], rows[7]["total"], rows[7]["owen"]) == (128, 9000, 8000, 16000)
     assert (rows[12]["enum"], rows[12]["saltelli"]) == (4096, 14000) and (rows[17]["enum"], rows[17]["saltelli"]) == (131072, 19000)
     assert rows[7]["breakeven"] == pytest.approx(14.2, abs=0.05) and rows[12]["breakeven"] == pytest.approx(292.6, abs=0.05) and rows[17]["breakeven"] == pytest.approx(6898.5, abs=0.05)
+
+
+def test_owen_faktoren_spanne_und_kleinster_gitterindex_bleibt_unter_dem_rauschen():
+    faelle = (dict(netz="3x3"), dict(integrand="exp", d=8, weight="harmonisch"), dict(integrand="glatt", netz="hantel"), dict(netz="hantel"))
+    faktoren = []
+    for fall in faelle:
+        for n in (1000, 10000):
+            r = {x["est"]: x for x in ev.small_index_experiment(Settings(n=n, **fall))["rows"]}
+            faktoren.append(r["S_jansen"]["rmse_lo"] / r["S_owen"]["rmse_lo"])
+    assert round(min(faktoren), 1) == pytest.approx(2.4, abs=0.2) and round(max(faktoren)) == pytest.approx(32, abs=4)
+    r = {x["est"]: x for x in ev.small_index_experiment(Settings(netz="3x3", n=10000))["rows"]}
+    assert r["S_owen"]["rmse_lo"] > r["S_owen"]["truth_lo"] and _band(r["S_owen"]["rmse_lo"], 0.0032, 1.3)
+
+
+def test_seltene_ausgabe_bei_n_1000_streut_mit_dem_zufalls_seed():
+    anteile = [ev.analyse(Settings(netz="3x4", p=0.99, n=1000, seed=seed)).defined[-1] for seed in (1, 2, 3, 4, 5)]
+    assert min(anteile) == pytest.approx(0.53, abs=0.005) and max(anteile) == pytest.approx(0.62, abs=0.005)
